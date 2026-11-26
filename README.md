@@ -30,7 +30,11 @@
 
 ## 🛠️ Installation & Requirements
 
-Install from GitHub in Stata:
+```stata
+ssc install importr
+```
+
+To install the development version from this repository instead:
 
 ```stata
 net install importr, from("https://raw.githubusercontent.com/ericabooth/importR-stata/main/") replace force

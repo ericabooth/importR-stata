@@ -9,10 +9,10 @@
 
 ## 🚀 Overview
 
-`importr` v2.0 is a major upgrade that provides a robust way to bring R datasets into Stata. It is designed to work even if R is not installed on the system, by falling back to Stata's native Python integration.  It is not practically possible to import  R data using "pure" Stata commands (like file read or Mata) because .Rdata and .RDS files are  complex, compressed binary objects that use a custom serialization format. Parsing them from
-  scratch in Stata would require building a full binary decoder in Mata, which is a massive engineering undertaking. To avoid this, the "Hybrid" approach in importr first looks for R installed, if it doesn't find
-  R, it will attempt to use Stata's built-in Python integration (available in Stata 16 and newer).
-  This provides two paths to success:
+`importr` v2.0 is a major upgrade that brings R datasets into Stata. It is designed to work even if R is not installed on the system, by falling back to Stata's native Python integration.  It is not practically possible to import  R data using "pure" Stata commands (like file read or Mata) because .Rdata and .RDS files are  complex, compressed binary objects that use a custom serialization format. Parsing them from
+  scratch in Stata would require building a full binary decoder in Mata, which is a large engineering task. To avoid this, the "Hybrid" approach in importr first looks for an R installation; if it doesn't find
+  R, it tries Stata's built-in Python integration (available in Stata 16 and newer).
+  Each bridge works as follows:
 
    1. Path A (R): Uses Rscript and the haven package (best for R users).
    2. Path B (Python): Uses Stata's internal Python with the pyreadr library (to read the R
@@ -24,7 +24,7 @@
   - **Primary (R):** Uses `Rscript` and the `haven` package.
   - **Secondary (Python):** Uses Stata's `python` integration with the `pyreadr` and `pyreadstat` libraries.
 - **Format Support:** Works with `.Rdata`, `.Rda`, and `.Rds`.
-- **Intelligent Fallback:** Automatically detects the best available tool on your machine.
+- **Automatic Fallback:** Uses R when it is available on your machine and Python otherwise.
 
 ---
 

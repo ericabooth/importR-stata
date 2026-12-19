@@ -40,17 +40,17 @@ library. {p_end}
 file with {cmd:pyreadr} and writing the .dta with {cmd:pyreadstat}. {p_end}
 
 {p 4 4 2}
-{it:Files with several objects.} An {cmd:.Rdata} or {cmd:.Rda} file can hold
+{it:Files with several objects.} An {cmd:.Rdata} or {cmd:.Rda} file can contain
 more than one object. Both bridges read the same one: the first data frame by
 name, in C-locale order (upper case sorts before lower case). Its name is
-printed as {cmd:Object:} and stored in {cmd:r(object)}. An {cmd:.rds} file holds
+printed as {cmd:Object:} and stored in {cmd:r(object)}. An {cmd:.rds} file contains
 a single object, so no name is reported.
 
 {p 4 4 2}
 {it:Note on R factors.} The two bridges do not encode factors identically.
-The R bridge returns a factor as a numeric variable carrying a Stata value
+The R bridge returns a factor as a numeric variable with a Stata value
 label; the Python bridge returns it as a string variable. Everything else
-(integers, doubles, logicals, character) lands the same way either route.
+(integers, doubles, logicals, character) is imported the same way by either route.
 If your do-file depends on a factor's storage type, check it after import
 rather than assuming.
 
@@ -89,7 +89,7 @@ below are runnable. They are ancillary files, which {cmd:ssc install importr}
 does not copy, so fetch them with {stata net get importr}.
 
 {p 4 4 2}
-For conversion work outside Stata, the source repository also carries two
+For conversion work outside Stata, the source repository also contains two
 standalone Python utilities, {cmd:RtoStata.py} and {cmd:pythontoR.py}, for
 bi-directional conversion between R and Stata formats:
 {browse "https://github.com/ericabooth/importR-stata"}.
@@ -102,8 +102,8 @@ Without it, if the data in memory have changed, {cmd:importr} stops with
 r(4) before reading anything. {p_end}
 
 {p 4 8 2}
-{cmd:rds} specifies that the source file is an RDS file. Usually detected 
-automatically. {p_end}
+{cmd:rds} specifies that the source file is an RDS file. The type is usually
+detected automatically. {p_end}
 
 {title:Stored results}
 

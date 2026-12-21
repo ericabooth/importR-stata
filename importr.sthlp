@@ -153,7 +153,7 @@ it in {cmd:r(object)}.
 
 {title:Author}
 
-{p 4 4 2}Eric A. Booth{break} 
+{p 4 4 2}Eric A. Booth, Sr Researcher, Texas 2036{break} 
          eric.a.booth@gmail.com{break}
          {browse "http://www.eric-booth.com"}
 

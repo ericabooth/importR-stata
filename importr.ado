@@ -1,5 +1,5 @@
 *! importr - Dual-bridge (R/Python) importer for R data files
-*! Eric A. Booth <eric.a.booth@gmail.com>
+*! Eric A. Booth, Sr Researcher, Texas 2036 <eric.a.booth@gmail.com>
 *! Version 2.0.4 : 14nov2026
 *!   - the install advice names pandas as well: current pyreadr refuses to
 *!     import without pandas (or polars), so "pip install pyreadr pyreadstat"

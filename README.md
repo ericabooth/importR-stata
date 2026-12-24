@@ -37,7 +37,7 @@ ssc install importr
 SSC can be a release behind this page; type `which importr` to see your version. To install the current version from GitHub:
 
 ```stata
-net install importr, from("https://raw.githubusercontent.com/ericabooth/importR-stata/main/") replace force
+net install importr, from("https://raw.githubusercontent.com/ericabooth/importR-stata/main/") replace
 discard
 which importr
 help importr

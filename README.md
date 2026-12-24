@@ -9,9 +9,9 @@
 
 ## 🚀 Overview
 
-`importr` v2.0 is a major upgrade that brings R datasets into Stata. It is designed to work even if R is not installed on the system, by falling back to Stata's native Python integration.  It is not practically possible to import  R data using "pure" Stata commands (like file read or Mata) because .Rdata and .RDS files are  complex, compressed binary objects that use a custom serialization format. Parsing them from
-  scratch in Stata would require building a full binary decoder in Mata, which is a large engineering task. To avoid this, the "Hybrid" approach in importr first looks for an R installation; if it doesn't find
-  R, it tries Stata's built-in Python integration (available in Stata 16 and newer).
+`importr` brings R datasets into Stata. It is designed to work even if R is not installed on the system, by falling back to Stata's native Python integration.  It is not practically possible to import  R data using "pure" Stata commands (like file read or Mata) because .Rdata and .RDS files are  complex, compressed binary objects that use a custom serialization format. Parsing them from
+  scratch in Stata would require building a full binary decoder in Mata, which is a large engineering task. To avoid this, `importr` runs an R bridge first. If that does not return a dataset (no R on the PATH, or `haven` cannot be
+  loaded), it runs a Python bridge through Stata's built-in Python integration.
   Each bridge works as follows:
 
    1. Path A (R): Uses Rscript and the haven package (best for R users).
@@ -24,7 +24,7 @@
   - **Primary (R):** Uses `Rscript` and the `haven` package.
   - **Secondary (Python):** Uses Stata's `python` integration with the `pyreadr` and `pyreadstat` libraries.
 - **Format Support:** Works with `.Rdata`, `.Rda`, and `.Rds`.
-- **Automatic Fallback:** Uses R when it is available on your machine and Python otherwise.
+- **Automatic Fallback:** Tries R first, and Python when the R bridge does not return a dataset.
 
 ---
 
@@ -34,7 +34,7 @@
 ssc install importr
 ```
 
-To install the development version from this repository instead:
+SSC can be a release behind this page; type `which importr` to see your version. To install the current version from GitHub:
 
 ```stata
 net install importr, from("https://raw.githubusercontent.com/ericabooth/importR-stata/main/") replace force
@@ -54,7 +54,7 @@ importr using importr_example.rds, clear
 `net get` drops the two example files, `importr_example.rdata` and
 `importr_example.rds`, into the current directory.
 
-`importr` needs one of the two bridges below on the machine.
+`importr` needs Stata 16 or newer and one of the two bridges below on the machine.
 
 ### For the R Bridge (Default)
 - **R** and **Rscript** must be in your system's PATH.
@@ -63,7 +63,6 @@ importr using importr_example.rds, clear
   connection and writes to your R library.
 
 ### For the Python Bridge (Fallback)
-- **Stata 16** or newer.
 - The Python libraries **`pyreadr`**, **`pyreadstat`** and **`pandas`** (pyreadr
   will not import without pandas), installed into the
   Python that `python query` reports. `python pip` is not a Stata command, so
@@ -79,15 +78,14 @@ importr using importr_example.rds, clear
 ## 📖 Quick Start
 
 ```stata
-* The command will automatically choose the best method
+* Tries R first, then Python
 importr using "data/my_results.Rdata", clear
-
-* Works with RDS files too (detected from the extension; the rds option forces it)
-importr using "data/model_fit.rds", clear
-importr using "data/model_fit.dat", clear rds
 
 * What was read
 display r(nobs) " obs, " r(nvars) " vars from " r(filename) " (object " r(object) ")"
+* Works with RDS files too (detected from the extension; the rds option forces it)
+importr using "data/model_fit.rds", clear
+importr using "data/model_fit.dat", clear rds
 ```
 
 Options: `clear` replaces the data in memory (without it, changed data in
@@ -135,6 +133,14 @@ python pythontoR.py mydata.dta --format rdata
 - **2.0.4 (14 Nov 2026):** the install advice names `pandas` as well, because current `pyreadr` does not import without it.
 - **2.0.3 (9 Nov 2026):** changed data in memory without `clear` now give `r(4)` instead of a misleading "needs R or pyreadr" error; the install advice prints a pip command to run in a terminal (`python pip` is not a Stata command); both bridges take the same object from a multi-object `.Rdata` file and report it in `r(object)`. `RtoStata.py` now uses `pyreadr.read_r()` (it called `read_rds()`/`read_rdata()`, which pyreadr does not provide).
 - **2.0.2 (Aug 2026):** bridge subroutines are rclass; each bridge is attempted in turn; Windows paths.
+
+## Companion book
+
+`importr` is used in Chapter 4 of:
+
+Booth, E. A., and E. Teas. January 2027. *Applied Program Evaluation Using Stata:
+A Practical Workflow from Data to Deliverables*. Austin, TX: Applied Evidence Press.
+<https://ericabooth.github.io/applied-evaluation-stata/>
 
 ## 👤 Author
 

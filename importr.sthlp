@@ -118,7 +118,7 @@ detected automatically. {p_end}
 {title:Examples}
 
 {p 4 4 2}
-The package ships a small example file. Retrieve the ancillary files first
+The package ships two small example files. Retrieve them first
 with {stata net get importr}, then run these from the same folder.
 
 {p 4 4 2}Import an R workspace file (tries R first, then Python):{p_end}

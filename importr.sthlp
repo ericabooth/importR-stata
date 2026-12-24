@@ -141,15 +141,16 @@ than as a bridge or library failure:{p_end}
 
 {title:Changes}
 
-{p 4 4 2}2.0.4 (14nov2026): the install advice (here and in the message
-{cmd:importr} prints) adds {cmd:pandas}, which current {cmd:pyreadr} needs
-before it will import.
+{p 4 4 2}2.0.4 (14nov2026): the install advice names {cmd:pandas}, which
+{cmd:pyreadr} needs.
 
-{p 4 4 2}2.0.3 (09nov2026): changed data in memory without {cmd:clear} give
-r(4) instead of a misleading bridge error; the install advice gives a pip
-command to run in a terminal ({cmd:python pip} is not a Stata command); both
-bridges pick the same object from a multi-object {cmd:.Rdata} file and report
-it in {cmd:r(object)}.
+{p 4 4 2}2.0.3 (09nov2026): {cmd:clear} is needed when the data in memory have
+changed. The install advice prints a pip command for a terminal. Both bridges take
+the same object from an {cmd:.Rdata} file with several objects and report its name
+in {cmd:r(object)}.
+
+{p 4 4 2}2.0.2 (Aug 2026): tries the R bridge and the Python bridge in turn, and
+accepts Windows paths.
 
 {title:Author}
 

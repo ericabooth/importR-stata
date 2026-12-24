@@ -1,34 +1,17 @@
 *! importr - Dual-bridge (R/Python) importer for R data files
 *! Eric A. Booth, Sr Researcher, Texas 2036 <eric.a.booth@gmail.com>
 *! Version 2.0.4 : 14nov2026
-*!   - the install advice names pandas as well: current pyreadr refuses to
-*!     import without pandas (or polars), so "pip install pyreadr pyreadstat"
-*!     alone left the Python bridge unusable.
-*! Version 2.0.3 : 09nov2026
-*!   - without clear, changed data in memory now stop importr with r(4) "no;
-*!     data in memory would be lost" before either bridge runs (the bridges'
-*!     r(4) used to be swallowed and reported as a missing R/pyreadr, r(198)).
-*!   - the install advice no longer offers -python pip install ...-, which is
-*!     not a Stata command; it prints the pip command for the Python that
-*!     -python query- reports, to run in a terminal.
-*!   - for an .Rdata file holding several objects, both bridges now take the
-*!     same one: the first data frame by name (C-locale order).  Its name is
-*!     printed and returned in r(object).
-*! Version 2.0.2 : Aug 2026
-*!   - the R and Python bridge subroutines are now rclass, so a successful
-*!     import no longer exits with r(151) "non r-class program may not set r()".
-*!   - bridge selection no longer probes with -shell Rscript --version-: -shell-
-*!     reports success whenever the shell ran, so R was always chosen and the
-*!     Python fallback was unreachable.  Each bridge is attempted in turn.
-*!   - the Python bridge writes a .py temp file; -python script- rejects the
-*!     extensionless name -tempfile- returns.
-*!   - paths are normalised to forward slashes before going into R string
-*!     literals, so Windows paths parse.
-*! Version 2.0.1 : Aug 2026
-*!   - check the file exists before trying either bridge, so a mistyped path
-*!     reports the path rather than a bridge/library failure.
-** Version 2.0.0 : May 2026
-** Version 1.0.0 : May 2026
+* Versions
+*   2.0.4  14nov2026  install advice names pandas, which pyreadr needs
+*   2.0.3  09nov2026  clear is needed when data in memory have changed; pip command
+*                     printed for a terminal; both bridges take the same object
+*                     from an .Rdata file with several objects (the first data
+*                     frame by name, C-locale order) and return it in r(object)
+*   2.0.2  Aug 2026   tries the R bridge and the Python bridge in turn; Windows
+*                     paths
+*   2.0.1  Aug 2026   checks that the file exists before trying either bridge
+*   2.0.0  May 2026   R and Python bridges
+*   1.0.0  May 2026   first version
 
 program define importr, rclass
     version 16

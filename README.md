@@ -130,9 +130,9 @@ python pythontoR.py mydata.dta --format rdata
 
 ## Changelog
 
-- **2.0.4 (14 Nov 2026):** the install advice names `pandas` as well, because current `pyreadr` does not import without it.
-- **2.0.3 (9 Nov 2026):** changed data in memory without `clear` now give `r(4)` instead of a misleading "needs R or pyreadr" error; the install advice prints a pip command to run in a terminal (`python pip` is not a Stata command); both bridges take the same object from a multi-object `.Rdata` file and report it in `r(object)`. `RtoStata.py` now uses `pyreadr.read_r()` (it called `read_rds()`/`read_rdata()`, which pyreadr does not provide).
-- **2.0.2 (Aug 2026):** bridge subroutines are rclass; each bridge is attempted in turn; Windows paths.
+- **2.0.4** (2026-11-14): the install advice names `pandas`, which `pyreadr` needs.
+- **2.0.3** (2026-11-09): `clear` is needed when the data in memory have changed. The install advice prints a pip command for a terminal. Both bridges take the same object from an `.Rdata` file with several objects and report its name in `r(object)`.
+- **2.0.2** (August 2026): tries the R bridge and the Python bridge in turn, and accepts Windows paths.
 
 ## Companion book
 

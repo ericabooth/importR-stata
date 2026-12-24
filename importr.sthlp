@@ -86,7 +86,8 @@ in your terminal. On macOS an R installed under
 Two small example R files ship with the package,
 {cmd:importr_example.rdata} and {cmd:importr_example.rds}, so the examples
 below are runnable. They are ancillary files, which {cmd:ssc install importr}
-does not copy, so fetch them with {stata net get importr}.
+does not copy, so fetch them with the {cmd:net get} command at the start of the
+Examples below.
 
 {p 4 4 2}
 For conversion work outside Stata, the source repository also contains two
@@ -118,8 +119,9 @@ detected automatically. {p_end}
 {title:Examples}
 
 {p 4 4 2}
-The package ships two small example files. Retrieve them first
-with {stata net get importr}, then run these from the same folder.
+The package ships two small example files. Copy them to the current folder
+first, then run the lines below from the same folder:{p_end}
+{p 8 12 2}{stata "net get importr, from(https://raw.githubusercontent.com/ericabooth/importR-stata/main/)"}{p_end}
 
 {p 4 4 2}Import an R workspace file (tries R first, then Python):{p_end}
 {p 8 12 2}{cmd:. importr using "importr_example.rdata", clear}{p_end}

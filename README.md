@@ -7,7 +7,7 @@
 
 ---
 
-## 🚀 Overview
+## Overview
 
 `importr` brings R datasets into Stata. `.Rdata` and `.Rds` files are compressed
 binary objects in R's own serialization format, so a program outside Stata has to
@@ -16,7 +16,7 @@ return a dataset (no R on the PATH, or `haven` cannot be loaded), it uses Stata'
 Python integration, with `pyreadr` to read the R file and `pyreadstat` to write
 the `.dta`.
 
-## ✨ Features
+## Features
 
 - **Dual-Bridge Architecture:**
   - **Primary (R):** Uses `Rscript` and the `haven` package.
@@ -27,7 +27,7 @@ the `.dta`.
 
 ---
 
-## 🛠️ Installation & Requirements
+## Installation & Requirements
 
 ```stata
 ssc install importr
@@ -74,7 +74,7 @@ current directory.
 
 ---
 
-## 📖 Quick Start
+## Quick Start
 
 ```stata
 * Tries R first, then Python
@@ -96,7 +96,7 @@ gives the first data frame by name (C-locale order), the same with either
 bridge. `Inf`, `-Inf`, and `NaN` become missing. The R bridge returns a factor as a
 labeled numeric variable, and the Python bridge returns it as a string.
 
-## 📤 Bonus Utilities: Python Standalone Tools
+## Bonus Utilities: Python Standalone Tools
 
 While `importr` is designed for Stata users, this repository also includes standalone Python scripts for converting between Stata and R formats **outside of Stata**.
 
@@ -144,7 +144,7 @@ Booth, E. A., and E. Teas. January 2027. *Applied Program Evaluation Using Stata
 A Practical Workflow from Data to Deliverables*. Austin, TX: Applied Evidence Press.
 <https://ericabooth.github.io/applied-evaluation-stata/>
 
-## 👤 Author
+## Author
 
 **Eric A. Booth**
 - 🏛️ Sr Researcher, Texas 2036
@@ -152,5 +152,5 @@ A Practical Workflow from Data to Deliverables*. Austin, TX: Applied Evidence Pr
 - 🌐 [www.eric-booth.com](http://www.eric-booth.com)
 - 💼 [GitHub Profile](https://github.com/ericabooth)
 
-## 📄 License
+## License
 This project is licensed under the MIT License.

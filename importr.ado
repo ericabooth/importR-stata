@@ -1,7 +1,9 @@
 *! importr - Dual-bridge (R/Python) importer for R data files
 *! Eric A. Booth, Sr Researcher, Texas 2036 <eric.a.booth@gmail.com>
-*! Version 2.0.6 : 27dec2026
+*! Version 2.0.7 : 27dec2026
 * Versions
+*   2.0.7  27dec2026  integer64 columns are read; a matrix column gives one variable
+*                     per matrix column; repeated R names become v and v_2
 *   2.0.6  27dec2026  R names that Stata does not allow (Sepal.Length) become legal
 *                     names, with a note; paths may contain an apostrophe; the
 *                     message of a failed R run is shown
@@ -39,7 +41,8 @@ program define importr, rclass
     }
 
     *-- Extension Check
-    loc ext = lower(substr(`"`using'"', -6, .))
+    * padded, because substr() returns "" when the name is shorter than 6
+    loc ext = lower(substr(`"      `using'"', -6, .))
     loc is_rds = 0
     if strpos("`ext'", ".rds") | "`rds'" != "" loc is_rds = 1
 
@@ -59,7 +62,11 @@ program define importr, rclass
         }
         exit
     }
-    if _rc == 4 error 4
+    if inlist(_rc, 1, 4) error _rc
+    if "`sv_urc'" != "" {
+        di as err "importr: R converted the file, but Stata could not open the result."
+        error `sv_urc'
+    }
     loc rmsg `"`macval(sv_rmsg)'"'
 
     *-- 2. Fall back to Stata's Python integration.
@@ -73,7 +80,7 @@ program define importr, rclass
         }
         exit
     }
-    if _rc == 4 error 4
+    if inlist(_rc, 1, 4) error _rc
 
     *-- 3. Neither bridge worked.
     di as err `"importr: could not read `using'."'
@@ -121,13 +128,16 @@ program define _sv_run_r, rclass
         * objects are loaded into an environment of their own.
         file write `fh' "e <- new.env()" _n
         file write `fh' `"load('`macval(using)'', envir = e)"' _n
-        file write `fh' "objs <- sort(ls(e), method = 'radix')" _n
+        file write `fh' "objs <- sort(enc2utf8(ls(e)), method = 'radix')" _n
         file write `fh' "dfs <- Filter(function(o) is.data.frame(get(o, envir = e)), objs)" _n
         file write `fh' "pick <- if (length(dfs)) dfs[1] else objs[1]" _n
         file write `fh' "df <- get(pick, envir = e)" _n
-        file write `fh' "writeLines(pick, '`objfile'')" _n
+        file write `fh' "writeLines(pick, '`objfile'', useBytes = TRUE)" _n
     }
     file write `fh' "if (!is.data.frame(df)) df <- as.data.frame(df)" _n
+    file write `fh' "if (!length(df)) stop('the object has no columns')" _n
+    * a matrix inside a data frame becomes one variable per column
+    file write `fh' "if (any(vapply(df, function(v) length(dim(v)) == 2, NA))) df <- do.call(data.frame, c(as.list(df), check.names = FALSE, stringsAsFactors = FALSE))" _n
     * names Stata does not allow (haven stops at them): other characters become
     * _, a leading digit or reserved word gets _ in front, 32 characters at most
     file write `fh' "old <- names(df)" _n
@@ -136,13 +146,23 @@ program define _sv_run_r, rclass
     file write `fh' "bad <- !grepl('^[\\p{L}_]', new, perl = TRUE) | new %in% res | grepl('^str[0-9]+$', new)" _n
     file write `fh' "new[bad] <- paste0('_', new[bad])" _n
     file write `fh' "new <- substr(new, 1, 32)" _n
-    file write `fh' "ok <- new == old" _n
+    file write `fh' "ok <- new == old & !duplicated(new)" _n
     file write `fh' "for (i in which(!ok)) { k <- 1; base <- new[i]; while (new[i] %in% c(new[-i], res)) { k <- k + 1; new[i] <- paste0(substr(base, 1, 31 - nchar(k)), '_', k) } }" _n
     file write `fh' "for (i in which(!ok)) if (is.null(attr(df[[i]], 'label', exact = TRUE))) attr(df[[i]], 'label') <- substr(old[i], 1, 80)" _n
     file write `fh' "if (any(!ok)) writeLines(paste0(new[!ok], ' (', old[!ok], ')'), '`renfile'', useBytes = TRUE)" _n
     file write `fh' "names(df) <- new" _n
     * R integers beyond the range of a Stata long are written as double
     file write `fh' "for (i in seq_along(df)) if (is.integer(df[[i]]) && any(abs(df[[i]]) > 2147483620, na.rm = TRUE)) storage.mode(df[[i]]) <- 'double'" _n
+    * integer64 (from bit64 and data.table): double when every value fits
+    * exactly, otherwise a string
+    file write `fh' "for (i in seq_along(df)) if (inherits(df[[i]], 'integer64')) {" _n
+    file write `fh' "  if (!requireNamespace('bit64', quietly = TRUE)) stop('column ', old[i], ' is integer64; install the R package bit64 to read it')" _n
+    file write `fh' "  lab <- attr(df[[i]], 'label', exact = TRUE); num <- suppressWarnings(as.double(df[[i]]))" _n
+    file write `fh' "  df[[i]] <- if (any(abs(num) >= 2^53, na.rm = TRUE)) as.character(df[[i]]) else num" _n
+    file write `fh' "  attr(df[[i]], 'label') <- lab" _n
+    file write `fh' "}" _n
+    * haven stops at NA in a column with a string of more than 2,045 bytes
+    file write `fh' "for (i in seq_along(df)) if (is.character(df[[i]]) && anyNA(df[[i]])) df[[i]][is.na(df[[i]])] <- ''" _n
     file write `fh' "haven::write_dta(df, '`dtafile'', version = 14)" _n
     file write `fh' "}, error = function(err) writeLines(gsub('[[:space:]]+', ' ', conditionMessage(err)), '`errfile'', useBytes = TRUE))" _n
     file close `fh'
@@ -152,13 +172,20 @@ program define _sv_run_r, rclass
     _sv_read_object `"`errfile'"'
     mata: st_local("rmsg", st_global("r(object)"))
     c_local sv_rmsg `"`macval(rmsg)'"'
+    * after an error R can leave a file that it did not finish: do not open it
     cap confirm file "`dtafile'"
-    if _rc {
+    if _rc | `"`macval(rmsg)'"' != "" {
         di as err "R conversion failed. Check that 'haven' is installed in R."
         exit 198
     }
     
-    use "`dtafile'", `clear'
+    preserve
+    cap use "`dtafile'", `clear'
+    if _rc {
+        c_local sv_urc = _rc
+        exit _rc
+    }
+    restore, not
     * the data did not come from the temporary file as far as the user is
     * concerned: save and describe should not name it
     global S_FN ""
@@ -222,7 +249,7 @@ program define _sv_run_python, rclass
     file write `fh' "    new = [('_' + c if (not c or c[0].isdigit() or c in res or re.fullmatch('str[0-9]+', c)) else c)[:32] for c in new]" _n
     file write `fh' "    for i in range(len(new)):" _n
     file write `fh' "        k, base = 1, new[i]" _n
-    file write `fh' "        while new[i] != old[i] and new[i] in new[:i] + new[i+1:] + res:" _n
+    file write `fh' "        while (new[i] != old[i] and new[i] in new[:i] + new[i+1:] + res) or new[i] in new[:i]:" _n
     file write `fh' "            k += 1" _n
     file write `fh' "            new[i] = base[:31 - len(str(k))] + '_' + str(k)" _n
     file write `fh' "    df.columns = new" _n
@@ -246,7 +273,9 @@ program define _sv_run_python, rclass
         exit 198
     }
 
+    preserve
     use "`dtafile'", `clear'
+    restore, not
     * the data did not come from the temporary file as far as the user is
     * concerned: save and describe should not name it
     global S_FN ""

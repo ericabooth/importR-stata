@@ -1,13 +1,11 @@
 v 3
 d importr: import R data files (.Rdata, .Rda, .Rds) into Stata over an R or Python bridge
 d
-d .Rdata and .Rds files are compressed binary objects in R's own serialization
-d format, so there is no pure-Stata way to read them; something outside Stata has
-d to do the decoding.  importr first tries R, converting the
-d file through the haven package; if that does not produce a dataset it falls
-d back to Stata's built-in Python integration, reading with pyreadr and writing
-d with pyreadstat.  The data are then in memory, and importr
-d reports which of them it used.  Handles .Rdata, .Rda, and .Rds.
+d importr loads .Rdata, .Rda, and .Rds files into Stata. It first tries R
+d with the haven package and, if that does not return a dataset, Stata's
+d Python integration with pyreadr and pyreadstat. It reports which of them
+d read the file. Variable names that Stata does not allow are converted,
+d with a note.
 d
 d Requires: Stata 16.0 or newer, plus ONE of:
 d   R with the haven package (Rscript on the PATH), or

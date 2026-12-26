@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 2.0.7  27dec2026}{...}
+{* *! version 2.0.8  27dec2026}{...}
 {hline}
 help for {hi:importr}
 {hline}
@@ -14,7 +14,7 @@ help for {hi:importr}
 {title:Description}
 
 {p 4 4 2}
-{cmd:importr} (v2.0.7) imports R data files (.Rdata, .Rda, .Rds) into Stata.
+{cmd:importr} (v2.0.8) imports R data files (.Rdata, .Rda, .Rds) into Stata.
 R stores these as compressed binary objects in its own serialization format,
 so something outside Stata has to do the decoding. {cmd:importr} uses R, or
 Python when R does not return a dataset.
@@ -55,7 +55,8 @@ depends on a factor's storage type, check it after import.
 {cmd:Sepal.Length} or {cmd:2019}. {cmd:importr} replaces each character that Stata
 does not allow with an underscore, puts an underscore in front of a digit or a
 reserved word, and shortens names to 32 characters. When two columns have the
-same name, {cmd:importr} adds {cmd:_2} to the second. It prints the names it
+same name, {cmd:importr} adds {cmd:_2} to the second. When a converted name is the
+same as a name that needs no change, the converted one gets {cmd:_2}. It prints the names it
 changed and stores the R name as the variable label, unless the R
 column has a label of its own.
 
@@ -65,6 +66,10 @@ With the R bridge, R integers outside the range of a Stata {cmd:long} are stored
 {cmd:double}. An {cmd:integer64} column, as {cmd:data.table::fread} creates for long
 identifiers, is stored as {cmd:double} when every value is smaller than 2^53 in size and as
 a string otherwise; R needs the {cmd:bit64} package to read one.
+
+{p 4 4 2}
+{it:Row names.} Stata has no row names, so {cmd:importr} does not read them. In R, copy
+them to a column first if you need them, as with the car names in {cmd:mtcars}.
 
 {p 4 4 2}
 {it:Matrix columns.} With the R bridge, a matrix or data frame inside a data frame
@@ -156,6 +161,8 @@ A file that does not exist is reported with return code 601:{p_end}
 
 {title:Changes}
 
+{p 4 4 2}2.0.8 (27dec2026): when two R names give the same Stata name, the second
+gets {cmd:_2}. When Python stops, its message is shown.{p_end}
 {p 4 4 2}2.0.7 (27dec2026): {cmd:integer64} columns are read. A matrix column gives
 one variable for each of its columns. Repeated R names become separate
 variables.{p_end}

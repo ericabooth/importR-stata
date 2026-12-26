@@ -1,7 +1,9 @@
 *! importr - Dual-bridge (R/Python) importer for R data files
 *! Eric A. Booth, Sr Researcher, Texas 2036 <eric.a.booth@gmail.com>
-*! Version 2.0.7 : 27dec2026
+*! Version 2.0.8 : 27dec2026
 * Versions
+*   2.0.8  27dec2026  when two R names give the same Stata name, the second gets _2;
+*                     the message of a failed Python run is shown
 *   2.0.7  27dec2026  integer64 columns are read; a matrix column gives one variable
 *                     per matrix column; repeated R names become v and v_2
 *   2.0.6  27dec2026  R names that Stata does not allow (Sepal.Length) become legal
@@ -68,6 +70,7 @@ program define importr, rclass
         error `sv_urc'
     }
     loc rmsg `"`macval(sv_rmsg)'"'
+    loc eng "R"
 
     *-- 2. Fall back to Stata's Python integration.
     cap _sv_run_python `"`using'"' `is_rds' `"`clear'"'
@@ -81,11 +84,15 @@ program define importr, rclass
         exit
     }
     if inlist(_rc, 1, 4) error _rc
+    if `"`macval(rmsg)'"' == "" & `"`macval(sv_pmsg)'"' != "" {
+        loc rmsg `"`macval(sv_pmsg)'"'
+        loc eng "Python"
+    }
 
     *-- 3. Neither bridge worked.
     di as err `"importr: could not read `using'."'
     if `"`macval(rmsg)'"' != "" {
-        di as txt "  R ran and stopped with this message:"
+        di as txt "  `eng' ran and stopped with this message:"
         di as res `"  `macval(rmsg)'"'
         exit 198
     }
@@ -146,8 +153,8 @@ program define _sv_run_r, rclass
     file write `fh' "bad <- !grepl('^[\\p{L}_]', new, perl = TRUE) | new %in% res | grepl('^str[0-9]+$', new)" _n
     file write `fh' "new[bad] <- paste0('_', new[bad])" _n
     file write `fh' "new <- substr(new, 1, 32)" _n
-    file write `fh' "ok <- new == old & !duplicated(new)" _n
-    file write `fh' "for (i in which(!ok)) { k <- 1; base <- new[i]; while (new[i] %in% c(new[-i], res)) { k <- k + 1; new[i] <- paste0(substr(base, 1, 31 - nchar(k)), '_', k) } }" _n
+    file write `fh' "ok <- new == old & !duplicated(old)" _n
+    file write `fh' "for (i in which(!ok)) { k <- 1; base <- new[i]; while (new[i] %in% c(new[seq_len(i - 1)], new[ok], res)) { k <- k + 1; new[i] <- paste0(substr(base, 1, 31 - nchar(k)), '_', k) } }" _n
     file write `fh' "for (i in which(!ok)) if (is.null(attr(df[[i]], 'label', exact = TRUE))) attr(df[[i]], 'label') <- substr(old[i], 1, 80)" _n
     file write `fh' "if (any(!ok)) writeLines(paste0(new[!ok], ' (', old[!ok], ')'), '`renfile'', useBytes = TRUE)" _n
     file write `fh' "names(df) <- new" _n
@@ -202,10 +209,10 @@ end
 
 program define _sv_run_python, rclass
     args using is_rds clear
-    tempfile dtafile pystub objfile renfile
+    tempfile dtafile pystub objfile renfile errfile
     * forward slashes work on every platform, and an apostrophe is escaped
     local given `"`macval(using)'"'
-    foreach m in using dtafile objfile renfile {
+    foreach m in using dtafile objfile renfile errfile {
         local `m' = subinstr(`"`macval(`m')'"', char(92), "/", .)
         local `m' = subinstr(`"`macval(`m')'"', char(39), char(92) + char(39), .)
     }
@@ -247,9 +254,10 @@ program define _sv_run_python, rclass
     file write `fh' "    old = [str(c) for c in df.columns]" _n
     file write `fh' "    new = [re.sub(r'\W', '_', c) for c in old]" _n
     file write `fh' "    new = [('_' + c if (not c or c[0].isdigit() or c in res or re.fullmatch('str[0-9]+', c)) else c)[:32] for c in new]" _n
+    file write `fh' "    kept = [n for i, n in enumerate(new) if n == old[i] and n not in old[:i]]" _n
     file write `fh' "    for i in range(len(new)):" _n
     file write `fh' "        k, base = 1, new[i]" _n
-    file write `fh' "        while (new[i] != old[i] and new[i] in new[:i] + new[i+1:] + res) or new[i] in new[:i]:" _n
+    file write `fh' "        while (new[i] != old[i] and new[i] in kept + res) or new[i] in new[:i]:" _n
     file write `fh' "            k += 1" _n
     file write `fh' "            new[i] = base[:31 - len(str(k))] + '_' + str(k)" _n
     file write `fh' "    df.columns = new" _n
@@ -259,13 +267,19 @@ program define _sv_run_python, rclass
     file write `fh' "    pyreadstat.write_dta(df, out, column_labels=labs)" _n
     file write `fh' "except Exception as e:" _n
     file write `fh' "    print('importr: conversion failed -- ' + str(e))" _n
+    file write `fh' `"    open('`macval(errfile)'', 'w', encoding='utf-8').write(' '.join(str(e).split()) + '\n')"' _n
     file close `fh'
 
     cap noisily python script "`pyscript'"
     cap erase "`pyscript'"
 
+    * after an error Python can leave a file that it did not finish
+    local errfile = subinstr(`"`macval(errfile)'"', char(92), "", .)
+    _sv_read_object `"`errfile'"'
+    mata: st_local("pmsg", st_global("r(object)"))
+    c_local sv_pmsg `"`macval(pmsg)'"'
     cap confirm file "`dtafile'"
-    if _rc {
+    if _rc | `"`macval(pmsg)'"' != "" {
         di as err "importr: the Python bridge did not produce a dataset."
         di as txt "  It needs pyreadr (to read the R file), pandas (which pyreadr"
         di as txt "  requires), and pyreadstat (to write the .dta)."

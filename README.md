@@ -1,4 +1,4 @@
-# importr-stata (v2.0.7)
+# importr-stata (v2.0.8)
 
 **A dual-bridge (R/Python) Stata command for importing R data files (.Rdata, .Rda, .Rds).**
 
@@ -23,7 +23,7 @@ the `.dta`.
   - **Secondary (Python):** Uses Stata's `python` integration with the `pyreadr` and `pyreadstat` libraries.
 - **Format Support:** Works with `.Rdata`, `.Rda`, and `.Rds`.
 - **Automatic Fallback:** Tries R first, and Python when the R bridge does not return a dataset.
-- **Legal Names:** R names that Stata does not allow, such as `Sepal.Length` or `2019`, are converted (`Sepal_Length`, `_2019`). `importr` prints the names it changed and stores the R name as the variable label.
+- **Legal Names:** R names that Stata does not allow, such as `Sepal.Length` or `2019`, are converted (`Sepal_Length`, `_2019`). `importr` prints the names it changed and stores the R name as the variable label. Row names are not read; copy them to a column in R first if you need them.
 
 ---
 
@@ -130,6 +130,7 @@ python pythontoR.py mydata.dta --format rdata
 
 ## Changelog
 
+- **2.0.8** (2026-12-27): when two R names give the same Stata name, the second gets `_2`. When Python stops, its message is shown.
 - **2.0.7** (2026-12-27): `integer64` columns are read. A matrix column gives one variable for each of its columns. Repeated R names become separate variables.
 - **2.0.6** (2026-12-27): R variable names that Stata does not allow are converted, with a note. File paths may contain an apostrophe. When R stops, its message is shown.
 - **2.0.5** (2026-12-25): the message for a file that could not be read has a link that shows the path Stata sees.

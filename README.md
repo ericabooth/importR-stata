@@ -1,4 +1,4 @@
-# importr-stata (v2.0.4)
+# importr-stata (v2.0.5)
 
 **A dual-bridge (R/Python) Stata command for importing R data files (.Rdata, .Rda, .Rds).**
 
@@ -130,6 +130,7 @@ python pythontoR.py mydata.dta --format rdata
 
 ## Changelog
 
+- **2.0.5** (2026-12-25): the message for a file that could not be read has a link that shows the path Stata sees.
 - **2.0.4** (2026-11-14): the install advice names `pandas`, which `pyreadr` needs.
 - **2.0.3** (2026-11-09): `clear` is needed when the data in memory have changed. The install advice prints a pip command for a terminal. Both bridges take the same object from an `.Rdata` file with several objects and report its name in `r(object)`.
 - **2.0.2** (August 2026): tries the R bridge and the Python bridge in turn, and accepts Windows paths.

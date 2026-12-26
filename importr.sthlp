@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 2.0.4  14nov2026}{...}
+{* *! version 2.0.5  25dec2026}{...}
 {hline}
 help for {hi:importr}
 {hline}
@@ -14,7 +14,7 @@ help for {hi:importr}
 {title:Description}
 
 {p 4 4 2}
-{cmd:importr} (v2.0.4) imports R data files (.Rdata, .Rda, .Rds) into Stata.
+{cmd:importr} (v2.0.5) imports R data files (.Rdata, .Rda, .Rds) into Stata.
 R stores these as compressed binary objects in its own serialization format,
 so something outside Stata has to do the decoding. {cmd:importr} can use
 either of two external routes, so it works on machines with R and on machines
@@ -143,6 +143,8 @@ than as a bridge or library failure:{p_end}
 
 {title:Changes}
 
+{p 4 4 2}2.0.5 (25dec2026): the message for a file that could not be read has a link
+that shows the path Stata sees.{p_end}
 {p 4 4 2}2.0.4 (14nov2026): the install advice names {cmd:pandas}, which
 {cmd:pyreadr} needs.
 

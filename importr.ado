@@ -1,7 +1,9 @@
 *! importr - Dual-bridge (R/Python) importer for R data files
 *! Eric A. Booth, Sr Researcher, Texas 2036 <eric.a.booth@gmail.com>
-*! Version 2.0.4 : 14nov2026
+*! Version 2.0.5 : 25dec2026
 * Versions
+*   2.0.5  25dec2026  the "could not read" message has a link that shows the path
+*                     Stata sees
 *   2.0.4  14nov2026  install advice names pandas, which pyreadr needs
 *   2.0.3  09nov2026  clear is needed when data in memory have changed; pip command
 *                     printed for a terminal; both bridges take the same object
@@ -79,7 +81,10 @@ program define importr, rclass
     di as txt "  - Stata's Python integration, with pyreadr, pyreadstat and pandas."
     _sv_pip_hint
     di as txt "  If R is installed but not found, check that Rscript is on the"
-    di as txt "  path Stata sees ({stata di c(os)}: see {help shell})."
+    * char(96) is the left single quote, so the link itself holds the macro
+    * and reads PATH when it is clicked
+    local lq = char(96)
+    di as smcl `"{txt}  path Stata sees ({stata `"display "`macval(lq)': environment PATH'""':show it}; see {help shell})."'
     exit 198
 end
 

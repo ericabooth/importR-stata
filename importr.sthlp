@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 2.0.5  25dec2026}{...}
+{* *! version 2.0.6  27dec2026}{...}
 {hline}
 help for {hi:importr}
 {hline}
@@ -14,18 +14,16 @@ help for {hi:importr}
 {title:Description}
 
 {p 4 4 2}
-{cmd:importr} (v2.0.5) imports R data files (.Rdata, .Rda, .Rds) into Stata.
+{cmd:importr} (v2.0.6) imports R data files (.Rdata, .Rda, .Rds) into Stata.
 R stores these as compressed binary objects in its own serialization format,
-so something outside Stata has to do the decoding. {cmd:importr} can use
-either of two external routes, so it works on machines with R and on machines
-without it.
+so something outside Stata has to do the decoding. {cmd:importr} uses R, or
+Python when R does not return a dataset.
 
 {title:How it Works}
 
 {p 4 4 2}
 {cmd:importr} tries each bridge in turn and keeps whichever one actually
-returns a dataset. It reports the bridge that succeeded, so you always know
-which route ran.
+returns a dataset. It reports the bridge that succeeded.
 
 {p 4 8 2}
 1. {cmd:R bridge}: writes a short R script and runs it with {cmd:Rscript},
@@ -49,10 +47,21 @@ a single object, so no name is reported.
 {p 4 4 2}
 {it:Note on R factors.} The two bridges do not encode factors identically.
 The R bridge returns a factor as a numeric variable with a Stata value
-label; the Python bridge returns it as a string variable. Everything else
-(integers, doubles, logicals, character) is imported the same way by either route.
-If your do-file depends on a factor's storage type, check it after import
-rather than assuming.
+label; the Python bridge returns it as a string variable. If your do-file
+depends on a factor's storage type, check it after import.
+
+{p 4 4 2}
+{it:Variable names.} R allows names that Stata does not, such as
+{cmd:Sepal.Length} or {cmd:2019}. {cmd:importr} replaces each character that Stata
+does not allow with an underscore, puts an underscore in front of a digit or a
+reserved word, and shortens names to 32 characters. It prints the names it
+changed and stores the R name as the variable label, unless the R
+column has a label of its own.
+
+{p 4 4 2}
+{it:Values Stata cannot store.} {cmd:Inf}, {cmd:-Inf}, and {cmd:NaN} become missing.
+With the R bridge, R integers outside the range of a Stata {cmd:long} are stored as
+{cmd:double}.
 
 {title:Requirements}
 
@@ -80,19 +89,17 @@ If R is installed but {cmd:importr} does not find it, the usual cause is that
 in your terminal. On macOS an R installed under
 {cmd:/Library/Frameworks/R.framework} is a common example.
 
-{title:Files that ship with the package}
+{title:Example files}
 
 {p 4 4 2}
-Two small example R files ship with the package,
-{cmd:importr_example.rdata} and {cmd:importr_example.rds}, so the examples
-below are runnable. They are ancillary files, which {cmd:ssc install importr}
+The package includes the example files {cmd:importr_example.rdata} and
+{cmd:importr_example.rds}. They are ancillary files, which {cmd:ssc install importr}
 does not copy, so fetch them with the {cmd:net get} command at the start of the
 Examples below.
 
 {p 4 4 2}
-For conversion work outside Stata, the source repository also contains two
-standalone Python utilities, {cmd:RtoStata.py} and {cmd:pythontoR.py}, for
-bi-directional conversion between R and Stata formats:
+For conversion outside Stata, the source repository also contains the Python
+scripts {cmd:RtoStata.py} (R to Stata) and {cmd:pythontoR.py} (Stata to R):
 {browse "https://github.com/ericabooth/importR-stata"}.
 
 {title:Options}
@@ -119,8 +126,8 @@ detected automatically. {p_end}
 {title:Examples}
 
 {p 4 4 2}
-The package ships two small example files. Copy them to the current folder
-first, then run the lines below from the same folder:{p_end}
+Copy the example files to the current folder first, then run the lines below
+from the same folder:{p_end}
 {p 8 12 2}{stata "net get importr, from(https://raw.githubusercontent.com/ericabooth/importR-stata/main/)"}{p_end}
 
 {p 4 4 2}Import an R workspace file (tries R first, then Python):{p_end}
@@ -137,12 +144,14 @@ first, then run the lines below from the same folder:{p_end}
 {p 8 12 2}{cmd:. display r(nobs) " obs, " r(nvars) " vars from " r(filename)}{p_end}
 
 {p 4 4 2}
-A file that is not there is reported as such, with return code 601, rather
-than as a bridge or library failure:{p_end}
+A file that does not exist is reported with return code 601:{p_end}
 {p 8 12 2}{cmd:. importr using "nosuch.Rdata", clear}{p_end}
 
 {title:Changes}
 
+{p 4 4 2}2.0.6 (27dec2026): R variable names that Stata does not allow are
+converted, with a note. File paths may contain an apostrophe. When R stops, its
+message is shown.{p_end}
 {p 4 4 2}2.0.5 (25dec2026): the message for a file that could not be read has a link
 that shows the path Stata sees.{p_end}
 {p 4 4 2}2.0.4 (14nov2026): the install advice names {cmd:pandas}, which

@@ -1,7 +1,10 @@
 *! importr - Dual-bridge (R/Python) importer for R data files
 *! Eric A. Booth, Sr Researcher, Texas 2036 <eric.a.booth@gmail.com>
-*! Version 2.0.5 : 25dec2026
+*! Version 2.0.6 : 27dec2026
 * Versions
+*   2.0.6  27dec2026  R names that Stata does not allow (Sepal.Length) become legal
+*                     names, with a note; paths may contain an apostrophe; the
+*                     message of a failed R run is shown
 *   2.0.5  25dec2026  the "could not read" message has a link that shows the path
 *                     Stata sees
 *   2.0.4  14nov2026  install advice names pandas, which pyreadr needs
@@ -17,9 +20,6 @@
 
 program define importr, rclass
     version 16
-    * -replace- used to be accepted here and then never referenced anywhere in
-    * the program: it was a silent no-op, so -importr using x, replace- looked
-    * like it did something and did not.  Removed rather than left as a trap.
     syntax using/ [, CLEAR RDS]
 
     * Both bridges finish with -use ..., clear-.  Check up front, so that a
@@ -30,10 +30,8 @@ program define importr, rclass
     }
 
     *-- 0. Does the file actually exist?
-    * Without this, a typo in the filename falls all the way through to a
-    * bridge, which then fails for its own reasons and reports something like
-    * "Ensure 'pyreadstat' is functioning correctly" -- sending the user off to
-    * debug a Python install when the real problem is the path.
+    * Check here, so that a mistyped path is reported as a missing file and
+    * not as a problem with R or Python.
     cap confirm file `"`using'"'
     if _rc {
         di as err `"importr: file not found -- `using'"'
@@ -46,13 +44,9 @@ program define importr, rclass
     if strpos("`ext'", ".rds") | "`rds'" != "" loc is_rds = 1
 
     *-- 1. Try the R bridge.
-    * Detection used to be -qui cap shell Rscript --version-, testing _rc.  That
-    * does not work: -shell- reports success whenever the shell itself ran, so a
-    * machine with no R still came back _rc==0.  importr therefore always claimed
-    * the R bridge and exited 198, and the Python fallback below was unreachable.
-    * Rather than probe, just attempt each bridge and judge it by whether a
-    * dataset actually arrived -- which is the thing we care about anyway, and
-    * needs no per-platform knowledge of how to locate an executable.
+    * -shell- reports success whenever the shell itself ran, so its return code
+    * does not show whether R is installed.  Attempt each bridge and judge it by
+    * whether a dataset arrived.
     * The attempt is -capture-d so a missing R stays silent and we can fall
     * through; that also hides the success report, so importr prints it here.
     cap _sv_run_r `"`using'"' `is_rds' `"`clear'"'
@@ -60,9 +54,13 @@ program define importr, rclass
         return add
         di as txt "Method: R bridge (Rscript)"
         _sv_report `"`using'"' `"`return(object)'"'
+        if `"`macval(sv_ren)'"' != "" {
+            di as txt "Renamed for Stata (R name in parentheses): " as res `"`macval(sv_ren)'"'
+        }
         exit
     }
     if _rc == 4 error 4
+    loc rmsg `"`macval(sv_rmsg)'"'
 
     *-- 2. Fall back to Stata's Python integration.
     cap _sv_run_python `"`using'"' `is_rds' `"`clear'"'
@@ -70,12 +68,20 @@ program define importr, rclass
         return add
         di as txt "Method: Python bridge (pyreadr)"
         _sv_report `"`using'"' `"`return(object)'"'
+        if `"`macval(sv_ren)'"' != "" {
+            di as txt "Renamed for Stata (R name in parentheses): " as res `"`macval(sv_ren)'"'
+        }
         exit
     }
     if _rc == 4 error 4
 
     *-- 3. Neither bridge worked.
-    di as err "importr: could not read `using'."
+    di as err `"importr: could not read `using'."'
+    if `"`macval(rmsg)'"' != "" {
+        di as txt "  R ran and stopped with this message:"
+        di as res `"  `macval(rmsg)'"'
+        exit 198
+    }
     di as txt "  importr needs one of:"
     di as txt "  - R on the system path, with the 'haven' package, or"
     di as txt "  - Stata's Python integration, with pyreadr, pyreadstat and pandas."
@@ -90,37 +96,62 @@ end
 
 program define _sv_run_r, rclass
     args using is_rds clear
-    tempfile dtafile rscript objfile
+    tempfile dtafile rscript objfile errfile renfile
+    local given `"`macval(using)'"'
 
     * Both paths are pasted into R string literals below, and R treats a
     * backslash as an escape: 'C:\data\x.Rdata' fails to parse on Windows.  R
-    * accepts forward slashes on every platform, so normalise both.  (The old
-    * -subinstr local dtafile "\\" "/"- looked for two adjacent backslashes,
-    * which is not what a Windows path contains, and left -using- untouched.)
+    * accepts forward slashes on every platform, so normalise both.
     local using   = subinstr(`"`macval(using)'"',   char(92), "/", .)
     local dtafile = subinstr(`"`macval(dtafile)'"', char(92), "/", .)
     local objfile = subinstr(`"`macval(objfile)'"', char(92), "/", .)
+    local errfile = subinstr(`"`macval(errfile)'"', char(92), "/", .)
+    local renfile = subinstr(`"`macval(renfile)'"', char(92), "/", .)
+    * an apostrophe would end the R string
+    local using   = subinstr(`"`macval(using)'"', char(39), char(92) + char(39), .)
 
     tempname fh
     qui file open `fh' using "`rscript'", write text replace
     file write `fh' "if (!require('haven')) install.packages('haven', repos='https://cloud.r-project.org/')" _n
-    if `is_rds' file write `fh' "df <- readRDS('`using'')" _n
+    file write `fh' "tryCatch({" _n
+    if `is_rds' file write `fh' `"df <- readRDS('`macval(using)'')"' _n
     else {
         * First data frame by name, in C-locale order (as Python sorts), so
-        * both bridges choose the same object from a multi-object file
-        file write `fh' "load('`using'')" _n
-        file write `fh' "objs <- sort(setdiff(ls(), c('objs', 'dfs', 'pick')), method = 'radix')" _n
-        file write `fh' "dfs <- Filter(function(o) is.data.frame(get(o)), objs)" _n
+        * both bridges choose the same object from a multi-object file.  The
+        * objects are loaded into an environment of their own.
+        file write `fh' "e <- new.env()" _n
+        file write `fh' `"load('`macval(using)'', envir = e)"' _n
+        file write `fh' "objs <- sort(ls(e), method = 'radix')" _n
+        file write `fh' "dfs <- Filter(function(o) is.data.frame(get(o, envir = e)), objs)" _n
         file write `fh' "pick <- if (length(dfs)) dfs[1] else objs[1]" _n
-        file write `fh' "df <- get(pick)" _n
+        file write `fh' "df <- get(pick, envir = e)" _n
         file write `fh' "writeLines(pick, '`objfile'')" _n
     }
     file write `fh' "if (!is.data.frame(df)) df <- as.data.frame(df)" _n
+    * names Stata does not allow (haven stops at them): other characters become
+    * _, a leading digit or reserved word gets _ in front, 32 characters at most
+    file write `fh' "old <- names(df)" _n
+    file write `fh' "new <- gsub('[^\\p{L}\\p{N}_]', '_', enc2utf8(old), perl = TRUE)" _n
+    file write `fh' "res <- c('_all','_b','byte','_coef','_cons','double','float','if','in','int','long','_n','_N','_pi','_pred','_rc','_skip','strL','using','with')" _n
+    file write `fh' "bad <- !grepl('^[\\p{L}_]', new, perl = TRUE) | new %in% res | grepl('^str[0-9]+$', new)" _n
+    file write `fh' "new[bad] <- paste0('_', new[bad])" _n
+    file write `fh' "new <- substr(new, 1, 32)" _n
+    file write `fh' "ok <- new == old" _n
+    file write `fh' "for (i in which(!ok)) { k <- 1; base <- new[i]; while (new[i] %in% c(new[-i], res)) { k <- k + 1; new[i] <- paste0(substr(base, 1, 31 - nchar(k)), '_', k) } }" _n
+    file write `fh' "for (i in which(!ok)) if (is.null(attr(df[[i]], 'label', exact = TRUE))) attr(df[[i]], 'label') <- substr(old[i], 1, 80)" _n
+    file write `fh' "if (any(!ok)) writeLines(paste0(new[!ok], ' (', old[!ok], ')'), '`renfile'', useBytes = TRUE)" _n
+    file write `fh' "names(df) <- new" _n
+    * R integers beyond the range of a Stata long are written as double
+    file write `fh' "for (i in seq_along(df)) if (is.integer(df[[i]]) && any(abs(df[[i]]) > 2147483620, na.rm = TRUE)) storage.mode(df[[i]]) <- 'double'" _n
     file write `fh' "haven::write_dta(df, '`dtafile'', version = 14)" _n
+    file write `fh' "}, error = function(err) writeLines(gsub('[[:space:]]+', ' ', conditionMessage(err)), '`errfile'', useBytes = TRUE))" _n
     file close `fh'
 
     qui shell Rscript "`rscript'"
-    
+
+    _sv_read_object `"`errfile'"'
+    mata: st_local("rmsg", st_global("r(object)"))
+    c_local sv_rmsg `"`macval(rmsg)'"'
     cap confirm file "`dtafile'"
     if _rc {
         di as err "R conversion failed. Check that 'haven' is installed in R."
@@ -128,34 +159,40 @@ program define _sv_run_r, rclass
     }
     
     use "`dtafile'", `clear'
+    * the data did not come from the temporary file as far as the user is
+    * concerned: save and describe should not name it
+    global S_FN ""
+    global S_FNDATE ""
     _sv_read_object `"`objfile'"'
     if `"`r(object)'"' != "" return local object `"`r(object)'"'
 
-    return local filename "`using'"
+    mata: st_local("ren", fileexists(st_local("renfile")) ? invtokens(cat(st_local("renfile"))', ", ") : "")
+    c_local sv_ren `"`macval(ren)'"'
+    return local filename `"`macval(given)'"'
     return scalar nobs = _N
     return scalar nvars = c(k)
 end
 
 program define _sv_run_python, rclass
     args using is_rds clear
-    tempfile dtafile pystub objfile
-    loc dtafile : subinstr local dtafile "\\" "/", all
+    tempfile dtafile pystub objfile renfile
+    * forward slashes work on every platform, and an apostrophe is escaped
+    local given `"`macval(using)'"'
+    foreach m in using dtafile objfile renfile {
+        local `m' = subinstr(`"`macval(`m')'"', char(92), "/", .)
+        local `m' = subinstr(`"`macval(`m')'"', char(39), char(92) + char(39), .)
+    }
+    local dtaq `"`macval(dtafile)'"'
+    local dtafile = subinstr(`"`macval(dtafile)'"', char(92), "", .)
 
     * -python script- refuses any file whose name does not end in .py, and
     * -tempfile- hands back an extensionless name, so borrow the temp name and
     * add the suffix.  (Rscript has no such rule, hence only Python needs it.)
     local pyscript `"`pystub'.py"'
 
-    * The Python is written to a temp .py and run with -python script-, the
-    * same shape as the R bridge above.  It used to be an inline -python: ...
-    * end- block, which cannot live inside a program: that terminating -end-
-    * is read as the end of -program define-, so the rest of this file was
-    * never parsed and _sv_run_r, _sv_run_python and _sv_report were left
-    * undefined.  importr could not run at all.
-    *
-    * Reading R files is pyreadr's job, not pyreadstat's; the old block called
-    * pyreadstat.read_rds()/read_rport(), neither of which reads .Rdata --
-    * read_rport is the SAS XPORT reader.  pyreadstat still writes the .dta.
+    * The Python is written to a temp .py and run with -python script-, because
+    * a -python: ... end- block cannot be used inside a program.  pyreadr reads
+    * the R file and pyreadstat writes the .dta.
     tempname fh
     qui file open `fh' using "`pyscript'", write text replace
     file write `fh' "import sys" _n
@@ -164,8 +201,8 @@ program define _sv_run_python, rclass
     file write `fh' "except ImportError as e:" _n
     file write `fh' "    print('importr: missing library -- ' + str(e))" _n
     file write `fh' "    sys.exit(0)" _n
-    file write `fh' "src = r'''`using''''" _n
-    file write `fh' "out = r'''`dtafile''''" _n
+    file write `fh' `"src = '`macval(using)''"' _n
+    file write `fh' `"out = '`macval(dtaq)''"' _n
     file write `fh' "try:" _n
     if `is_rds' {
         file write `fh' "    df = pyreadr.read_r(src)[None]" _n
@@ -175,14 +212,30 @@ program define _sv_run_python, rclass
         file write `fh' "    res = pyreadr.read_r(src)" _n
         file write `fh' "    pick = sorted(k for k in res.keys() if k is not None)[0]" _n
         file write `fh' "    df = res[pick]" _n
-        file write `fh' "    open(r'''`objfile'''', 'w').write(pick)" _n
+        file write `fh' `"    open('`macval(objfile)'', 'w', encoding='utf-8').write(pick)"' _n
     }
-    file write `fh' "    pyreadstat.write_dta(df, out)" _n
+    * the same name rules as the R bridge
+    file write `fh' "    import re" _n
+    file write `fh' "    res = '_all _b byte _coef _cons double float if in int long _n _N _pi _pred _rc _skip strL using with'.split()" _n
+    file write `fh' "    old = [str(c) for c in df.columns]" _n
+    file write `fh' "    new = [re.sub(r'\W', '_', c) for c in old]" _n
+    file write `fh' "    new = [('_' + c if (not c or c[0].isdigit() or c in res or re.fullmatch('str[0-9]+', c)) else c)[:32] for c in new]" _n
+    file write `fh' "    for i in range(len(new)):" _n
+    file write `fh' "        k, base = 1, new[i]" _n
+    file write `fh' "        while new[i] != old[i] and new[i] in new[:i] + new[i+1:] + res:" _n
+    file write `fh' "            k += 1" _n
+    file write `fh' "            new[i] = base[:31 - len(str(k))] + '_' + str(k)" _n
+    file write `fh' "    df.columns = new" _n
+    file write `fh' "    ren = [n + ' (' + o + ')' for n, o in zip(new, old) if n != o]" _n
+    file write `fh' "    labs = [o[:80] if n != o else '' for n, o in zip(new, old)]" _n
+    file write `fh' `"    if ren: open('`macval(renfile)'', 'w', encoding='utf-8').write('\n'.join(ren) + '\n')"' _n
+    file write `fh' "    pyreadstat.write_dta(df, out, column_labels=labs)" _n
     file write `fh' "except Exception as e:" _n
     file write `fh' "    print('importr: conversion failed -- ' + str(e))" _n
     file close `fh'
 
     cap noisily python script "`pyscript'"
+    cap erase "`pyscript'"
 
     cap confirm file "`dtafile'"
     if _rc {
@@ -194,10 +247,17 @@ program define _sv_run_python, rclass
     }
 
     use "`dtafile'", `clear'
+    * the data did not come from the temporary file as far as the user is
+    * concerned: save and describe should not name it
+    global S_FN ""
+    global S_FNDATE ""
     _sv_read_object `"`objfile'"'
     if `"`r(object)'"' != "" return local object `"`r(object)'"'
 
-    return local filename "`using'"
+    local renfile = subinstr(`"`macval(renfile)'"', char(92), "", .)
+    mata: st_local("ren", fileexists(st_local("renfile")) ? invtokens(cat(st_local("renfile"))', ", ") : "")
+    c_local sv_ren `"`macval(ren)'"'
+    return local filename `"`macval(given)'"'
     return scalar nobs = _N
     return scalar nvars = c(k)
 end

@@ -16,42 +16,42 @@ help for {hi:importr}
 {p 4 4 2}
 {cmd:importr} (v2.0.8) imports R data files (.Rdata, .Rda, .Rds) into Stata.
 R stores these as compressed binary objects in its own serialization format,
-so something outside Stata has to do the decoding. {cmd:importr} uses R, or
+so a program outside Stata has to read them. {cmd:importr} uses R, or
 Python when R does not return a dataset.
 
 {title:How it Works}
 
 {p 4 4 2}
-{cmd:importr} tries each bridge in turn and keeps whichever one actually
-returns a dataset. It reports the bridge that succeeded.
+{cmd:importr} tries two bridges in turn, uses the first one that returns a
+dataset, and reports which one it was.
 
 {p 4 8 2}
-1. {cmd:R bridge}: writes a short R script and runs it with {cmd:Rscript},
-converting the file through the {cmd:haven} package. If {cmd:haven} is not
+1. The R bridge writes a short R script and runs it with {cmd:Rscript}. The
+script converts the file with the {cmd:haven} package. If {cmd:haven} is not
 installed, the script installs it from CRAN ({cmd:install.packages("haven")})
 before converting, which needs an internet connection and writes to your R
 library. {p_end}
 
 {p 4 8 2}
-2. {cmd:Python bridge}: if the R bridge does not produce a dataset,
-{cmd:importr} falls back to Stata's {help python} integration, reading the
-file with {cmd:pyreadr} and writing the .dta with {cmd:pyreadstat}. {p_end}
+2. If the R bridge does not produce a dataset, {cmd:importr} tries the Python
+bridge. It uses Stata's {help python} integration to read the file with
+{cmd:pyreadr} and to write the .dta with {cmd:pyreadstat}. {p_end}
 
 {p 4 4 2}
-{it:Files with several objects.} An {cmd:.Rdata} or {cmd:.Rda} file can contain
-more than one object. Both bridges read the same one: the first data frame by
+An {cmd:.Rdata} or {cmd:.Rda} file can contain
+more than one object. Both bridges read the first data frame by
 name, in C-locale order (upper case sorts before lower case). Its name is
 printed as {cmd:Object:} and stored in {cmd:r(object)}. An {cmd:.rds} file contains
 a single object, so no name is reported.
 
 {p 4 4 2}
-{it:Note on R factors.} The two bridges do not encode factors identically.
+The two bridges do not encode factors identically.
 The R bridge returns a factor as a numeric variable with a Stata value
 label; the Python bridge returns it as a string variable. If your do-file
 depends on a factor's storage type, check it after import.
 
 {p 4 4 2}
-{it:Variable names.} R allows names that Stata does not, such as
+R allows names that Stata does not, such as
 {cmd:Sepal.Length} or {cmd:2019}. {cmd:importr} replaces each character that Stata
 does not allow with an underscore, puts an underscore in front of a digit or a
 reserved word, and shortens names to 32 characters. When two columns have the
@@ -61,24 +61,24 @@ changed and stores the R name as the variable label, unless the R
 column has a label of its own.
 
 {p 4 4 2}
-{it:Values Stata cannot store.} {cmd:Inf}, {cmd:-Inf}, and {cmd:NaN} become missing.
+{cmd:Inf}, {cmd:-Inf}, and {cmd:NaN} become missing.
 With the R bridge, R integers outside the range of a Stata {cmd:long} are stored as
 {cmd:double}. An {cmd:integer64} column, as {cmd:data.table::fread} creates for long
 identifiers, is stored as {cmd:double} when every value is smaller than 2^53 in size and as
 a string otherwise; R needs the {cmd:bit64} package to read one.
 
 {p 4 4 2}
-{it:Row names.} Stata has no row names, so {cmd:importr} does not read them. In R, copy
+Stata has no row names, so {cmd:importr} does not read them. In R, copy
 them to a column first if you need them, as with the car names in {cmd:mtcars}.
 
 {p 4 4 2}
-{it:Matrix columns.} With the R bridge, a matrix or data frame inside a data frame
+With the R bridge, a matrix or data frame inside a data frame
 becomes one variable for each of its columns.
 
 {title:Requirements}
 
 {p 4 4 2}
-Stata 16 or newer, plus {it:one} of the following.
+{cmd:importr} needs Stata 16 or newer and one of the two bridges below.
 
 {p 4 4 2}
 For the R bridge:{p_end}
@@ -106,7 +106,7 @@ in your terminal. On macOS an R installed under
 {p 4 4 2}
 The package includes the example files {cmd:importr_example.rdata} and
 {cmd:importr_example.rds}. They are ancillary files, which {cmd:ssc install importr}
-does not copy, so fetch them with the {cmd:net get} command at the start of the
+does not copy. To get them, use the {cmd:net get} command at the start of the
 Examples below.
 
 {p 4 4 2}
@@ -190,4 +190,4 @@ accepts Windows paths.
 
 {title:Also see}
 
-{p 4 8 2}On-line:  help for {help import}, {help python}, {help shell}
+{p 4 8 2}On-line:  help for {help import}, {help python}, {help shell}{p_end}

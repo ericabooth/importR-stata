@@ -1,6 +1,6 @@
 # importr-stata (v2.0.8)
 
-**A dual-bridge (R/Python) Stata command for importing R data files (.Rdata, .Rda, .Rds).**
+`importr` is a Stata command that imports R data files (.Rdata, .Rda, .Rds) through R or Python.
 
 [![Stata Version](https://img.shields.io/badge/Stata-16+-blue.svg)](https://www.stata.com)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -9,21 +9,17 @@
 
 ## Overview
 
-`importr` brings R datasets into Stata. `.Rdata` and `.Rds` files are compressed
-binary objects in R's own serialization format, so a program outside Stata has to
-read them. `importr` first runs R and the `haven` package. If that does not
-return a dataset (no R on the PATH, or `haven` cannot be loaded), it uses Stata's
-Python integration, with `pyreadr` to read the R file and `pyreadstat` to write
-the `.dta`.
+`.Rdata` and `.Rds` files are compressed binary objects in R's own serialization
+format, so a program outside Stata has to read them. `importr` first runs
+`Rscript` and the `haven` package (the R bridge). If that does not return a dataset
+(no R on the PATH, or `haven` cannot be loaded), it uses Stata's `python`
+integration (the Python bridge), with `pyreadr` to read the R file and
+`pyreadstat` to write the `.dta`.
 
-## Features
-
-- **Dual-Bridge Architecture:**
-  - **Primary (R):** Uses `Rscript` and the `haven` package.
-  - **Secondary (Python):** Uses Stata's `python` integration with the `pyreadr` and `pyreadstat` libraries.
-- **Format Support:** Works with `.Rdata`, `.Rda`, and `.Rds`.
-- **Automatic Fallback:** Tries R first, and Python when the R bridge does not return a dataset.
-- **Legal Names:** R names that Stata does not allow, such as `Sepal.Length` or `2019`, are converted (`Sepal_Length`, `_2019`). `importr` prints the names it changed and stores the R name as the variable label. Row names are not read; copy them to a column in R first if you need them.
+R names that Stata does not allow, such as `Sepal.Length` or `2019`, are converted
+(`Sepal_Length`, `_2019`). `importr` prints the names it changed and stores the R
+name as the variable label. Row names are not read, so copy them to a column in R
+first if you need them.
 
 ---
 
@@ -33,7 +29,7 @@ the `.dta`.
 ssc install importr
 ```
 
-SSC can be a release behind this page; type `which importr` to see your version. To install the current version from GitHub:
+SSC can be a release behind this page. Type `which importr` to see your version. To install the current version from GitHub:
 
 ```stata
 net install importr, from("https://raw.githubusercontent.com/ericabooth/importR-stata/main/") replace
@@ -42,7 +38,7 @@ which importr
 help importr
 ```
 
-To pull the example R datasets alongside the command, `net get` the ancillary files:
+To get the example R datasets as well, `net get` the ancillary files:
 
 ```stata
 net get importr, from("https://raw.githubusercontent.com/ericabooth/importR-stata/main/")
@@ -56,13 +52,13 @@ current directory.
 `importr` needs Stata 16 or newer and one of the bridges below on the machine.
 
 ### For the R Bridge (Default)
-- **R** and **Rscript** must be in your system's PATH.
-- The R package **`haven`**. If it is missing, the bridge installs it from CRAN
+- R and `Rscript`, in your system's PATH.
+- The R package `haven`. If it is missing, the bridge installs it from CRAN
   (`install.packages("haven")`) before converting, which needs an internet
   connection and writes to your R library.
 
 ### For the Python Bridge (Fallback)
-- The Python libraries **`pyreadr`**, **`pyreadstat`** and **`pandas`** (pyreadr
+- The Python libraries `pyreadr`, `pyreadstat` and `pandas` (pyreadr
   will not import without pandas), installed into the
   Python that `python query` reports. `python pip` is not a Stata command, so
   run pip from a terminal:
@@ -88,26 +84,27 @@ importr using "data/model_fit.dat", clear rds
 ```
 
 Options: `clear` replaces the data in memory (without it, changed data in
-memory stop `importr` with `r(4)`); `rds` treats the file as an RDS file.
+memory stop `importr` with `r(4)`). `rds` treats the file as an RDS file.
 
 Stored results: `r(nobs)`, `r(nvars)`, `r(filename)`, and, for `.Rdata`/`.Rda`
 files, `r(object)`, the name of the object read. A file with several objects
-gives the first data frame by name (C-locale order), the same with either
+gives the first data frame by name (C-locale order) with either
 bridge. `Inf`, `-Inf`, and `NaN` become missing. The R bridge returns a factor as a
 labeled numeric variable, and the Python bridge returns it as a string.
 
-## Bonus Utilities: Python Standalone Tools
+## Standalone Python scripts
 
-While `importr` is designed for Stata users, this repository also includes standalone Python scripts for converting between Stata and R formats **outside of Stata**.
+This repository also includes two Python scripts that convert between Stata and R
+formats outside of Stata.
 
 ### Requirements
-Ensure you have the required Python libraries:
+Install the Python libraries first:
 ```bash
 pip install pyreadstat pyreadr pandas
 ```
 
 ### 1. `RtoStata.py` (R → Stata)
-Convert R data files (.rds, .Rdata) to Stata .dta format:
+Converts R data files (.rds, .Rdata) to Stata .dta format:
 ```bash
 # Convert to DTA (default)
 python RtoStata.py mydata.rds
@@ -117,7 +114,7 @@ python RtoStata.py mydata.Rdata -v 13
 ```
 
 ### 2. `pythontoR.py` (Stata → R)
-Convert Stata .dta files into R formats (.rds or .rdata):
+Converts Stata .dta files to R formats (.rds or .rdata):
 ```bash
 # Convert to RDS (default)
 python pythontoR.py mydata.dta
